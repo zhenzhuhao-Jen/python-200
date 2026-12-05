@@ -69,6 +69,6 @@ Cloud Landscape Question 3
  category:  LLM API            provider or product: Azure OpenAI
 
 Cloud Landscape Question 4
-project: build a AI agent to help analyzing data from database.
+project: build an AI agent to help analyzing data from database.
 products needed: Azure OpenAI; Cloud SQL
 I would guess the benefit could be a package discount offered by the provider. Then we would give up the flexibility of best suitable products for the projects.
