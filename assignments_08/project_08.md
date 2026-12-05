@@ -1,4 +1,4 @@
-my Supabase project is set up.
+my Supabase project is set up..
 might be issue: the tables created in Database rather than the Table editer.
 
 
