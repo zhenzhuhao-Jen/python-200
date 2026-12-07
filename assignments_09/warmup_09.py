@@ -14,13 +14,16 @@ from datetime import date
 # Connection Question 2
 
 # load URL and API key
-load_dotenv()
-SUPABASE_URL = os.getenv("SUPABASE_URL")
-SUPABASE_KEY = os.getenv("SUPABASE_KEY")
-# raise a clear error if either environment variable is missing.
-
-# create Supabase client
-supabase = create_client(SUPABASE_URL, SUPABASE_KEY)
+def get_client():
+    load_dotenv()
+    SUPABASE_URL = os.getenv("SUPABASE_URL")
+    SUPABASE_KEY = os.getenv("SUPABASE_KEY")
+    # raise a clear error if either environment variable is missing.
+    if not SUPABASE_URL or not SUPABASE_KEY:
+        raise ValueError("Missing SUPABASE_URL or SUPABASE_KEY in environment variables.")
+    # create Supabase client
+    supabase = create_client(SUPABASE_URL, SUPABASE_KEY)
+    return supabase
 
 
 # Connection Question 3
