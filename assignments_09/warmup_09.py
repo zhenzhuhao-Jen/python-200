@@ -21,11 +21,11 @@ def get_client():
     # raise a clear error if either environment variable is missing.
     if not SUPABASE_URL or not SUPABASE_KEY:
         raise ValueError("Missing SUPABASE_URL or SUPABASE_KEY in environment variables.")
-    # create Supabase client
-    supabase = create_client(SUPABASE_URL, SUPABASE_KEY)
-    return supabase
-
-
+    
+    return create_client(SUPABASE_URL, SUPABASE_KEY)
+    
+# create Supabase client
+supabase = get_client()
 # Connection Question 3
 # Row Level Security is a PostgreSQL (and Supabase) security feature that controls which specific rows in a table a user or API key is allowed to read, insert, update, or delete.
 # our Python script uses the public anon key without user authentication, so keeping RLS enabled without policies would block our reads and writes.
