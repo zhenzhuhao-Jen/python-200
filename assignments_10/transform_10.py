@@ -33,13 +33,25 @@ SYSTEM_PROMPT = (
 def read_new_records():
     raw_rows = supabase.table("weather_raw").select("*").execute().data
     already_done = {r["date"] for r in supabase.table("weather_enriched").select("date").execute().data}
-    return [r for r in raw_rows if r["date"] not in already_done]
+    to_classify = [row for row in raw_rows if row["date"] not in already_done]
+    print(f"Fetched {len(raw_rows)} rows from weather_raw, {len(already_done)} records are already enriched. {len(to_classify)} records will be processed in this run.")
+
+    return to_classify
+   
+
 
 # Step 2: ML Transform
 # The classify task runs the WeatherClassifier component and builds the enrichment records:
 @task
 def classify(records):
     predictions = classifier.predict(records)
+
+    # Print a summary of the predictions: how many days were classified as good, and what is the confidence range?
+    good = sum(1 for p in predictions if p.label == "good")
+    confidences = [p.probability for p in predictions]
+    print(f"Good days predicted: {good} / {len(predictions)}")
+    print(f"Confidence range: {min(confidences):.2f} – {max(confidences):.2f}")
+
     return [
         {
             "date":             row["date"],
@@ -49,11 +61,7 @@ def classify(records):
         }
         for row, pred in zip(records, predictions)
     ]
-# Print a summary of the predictions: how many days were classified as good, and what is the confidence range?
-#good = sum(1 for p in predictions if p.label == "good")
-#confidences = [p.probability for p in predictions]
-#print(f"Good days predicted: {good} / {len(predictions)}")
-#print(f"Confidence range: {min(confidences):.2f} – {max(confidences):.2f}")
+    
 
 
 # Step 3: LLM Transform
@@ -63,7 +71,7 @@ def classify(records):
 @task
 def enrich(enrichment_records, raw_records):
     by_date = {r["date"]: r for r in raw_records}
-    for record in enrichment_records:
+    for i, record in enumerate(enrichment_records):
         raw = by_date[record["date"]]
         prediction_text = "good for running" if record["good_for_running"] else "not ideal for running"
         user_message = (
@@ -86,10 +94,13 @@ def enrich(enrichment_records, raw_records):
         except Exception as e:
             print(f"API error on {record['date']}: {e}")
             record["llm_summary"] = "Recommendation unavailable."
+
+        # Add a progress print every 50 records.
+        if (i + 1) % 50 == 0:
+            print(f"  Processed {i + 1} / {len(enrichment_records)}")
+
     return enrichment_records
-    # Add a progress print every 50 records.
-    #if (i + 1) % 50 == 0:
-        #print(f"  Processed {i + 1} / {len(enrichment_records)}")
+    
 
 
 # Step 4: Load
