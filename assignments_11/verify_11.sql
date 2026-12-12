@@ -13,7 +13,7 @@ SELECT
   COUNT(*) AS row_count,
   MAX(enriched_at) AS recent_timestamp,
   ROUND(
-    100 * COUNT(*) FILTER (WHERE good_for_running = TRUE) / COUNT(*), 1
+    100.0 * COUNT(*) FILTER (WHERE good_for_running = TRUE) / COUNT(*), 1
   ) AS good_day_percentage
 FROM weather_enriched;
 
