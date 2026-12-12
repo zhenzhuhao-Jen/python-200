@@ -12,6 +12,7 @@ from prefect import task
 import joblib
 import pandas as pd
 from prefect import flow
+from weather_model import WeatherClassifier
 
 # set up
 load_dotenv()
@@ -22,6 +23,9 @@ openai_client = OpenAI(api_key=os.environ["OPENAI_API_KEY"])
 with open("assignments_11/models/weather_classifier_metadata.json") as f:
     metadata = json.load(f)
 FEATURES = metadata['features']
+
+classifier = WeatherClassifier("assignments_11/models/weather_classifier.pkl")
+
 # set up system prompt for llm
 SYSTEM_PROMPT = (
     "You are writing a one-sentence running recommendation for a daily weather summary app. "
@@ -94,22 +98,17 @@ def transform(raw_records: list) -> list:
         return []
 
     # classify records
-    clf = joblib.load("assignments_11/models/weather_classifier.pkl")
-    df = pd.DataFrame(to_classify)
-    X = df[FEATURES]
-    predictions = clf.predict(X)
-    probabilities = clf.predict_proba(X)[:, 1]
-    print(f"ML classification complete. Good days: {int(predictions.sum())} / {len(predictions)}")
+    predictions = classifier.predict(to_classify)
 
     # create  readings 
     enrichment_records = [
         {
-            "date":             to_classify[i]["date"],
-            "good_for_running": bool(predictions[i]),
-            "confidence":       round(float(probabilities[i]), 4),
+            "date":             row["date"],
+            "good_for_running": pred.label == "good",
+            "confidence":       round(pred.probability, 4),
             "llm_summary":      None,
         }
-        for i in range(len(to_classify))
+        for row, pred in zip(to_classify, predictions)
     ]
 
     # Calls the OpenAI API to generate a one-sentence recommendation for each record
@@ -117,9 +116,9 @@ def transform(raw_records: list) -> list:
         raw_row = to_classify[i]
         prediction_text = "good for running" if record["good_for_running"] else "not ideal for running" 
         user_message = (
-            f"Date: {raw_row["date"]}\n"
-            f"High: {raw_row["temperature_2m_max"]}°C, Low: {raw_row["temperature_2m_min"]}°C\n"
-            f"Precipitation: {raw_row["precipitation_sum"]}mm\n"
+            f"Date: {raw_row['date']}\n"
+            f"High: {raw_row['temperature_2m_max']}°C, Low: {raw_row['temperature_2m_min']}°C\n"
+            f"Precipitation: {raw_row['precipitation_sum']}mm\n"
             f"Max wind speed: {raw_row['wind_speed_10m_max']}km/h\n"
             f"Model prediction: {prediction_text} (confidence: {record['confidence']:.0%})"
         )
@@ -133,7 +132,7 @@ def transform(raw_records: list) -> list:
                 max_tokens=100,
             )
 
-            record["llm_summary"] = response.choice[0].message.content.strip() or "Recommendation unavailable."
+            record["llm_summary"] = response.choices[0].message.content.strip() or "Recommendation unavailable."
         # Handles LLM errors gracefully with a fallback string
         except Exception as e:
             print(f"LLM error on {record['date']}: {e}")
